@@ -15,6 +15,7 @@ import { blocIa } from './interfaceIa.js';
 import { creerParcours } from './parcours.js';
 import { construireRapport, copierRapport, imprimerRapport, telechargerRapport } from './rapport.js';
 import { journalRestaure, lireSauvegarde, versSauvegarde } from './moteur/sauvegarde.js';
+import { lignesCadence } from './cadenceTextes.js';
 
 const racine = document.getElementById('atelier');
 const DONNEES = '/reglages/donnees/';
@@ -520,15 +521,7 @@ function blocCadence(r, profil) {
             class: cible === c.cibleConseillee ? 'cible conseillee' : 'cible'
         }, `${nombre(cible.fps)} FPS`)))
     ];
-    if (c.verrouFps !== null) {
-        if (c.verrouExact) contenu.push(el('p', {}, T.verrouExact(nombre(c.verrouFps))));
-        else if (c.vrr) contenu.push(el('p', {}, T.verrouVrr(nombre(c.verrouFps))));
-        else contenu.push(el('p', { class: 'alerte' }, T.verrouInexact(nombre(c.verrouFps), c.voisins.map(v => `${nombre(v.fps)} FPS`).join(langue === 'en' ? ' and ' : ' et '))));
-    }
-    if (profil.vrrInconnu) contenu.push(el('p', {}, T.vrrInconnu));
-    if (c.mesureBloqueeParVerrou) contenu.push(el('p', { class: 'alerte' }, T.mesureBloquee));
-    else if (c.cibleConseillee) contenu.push(el('p', { class: 'conseil' }, T.cibleConseillee(nombre(c.cibleConseillee.fps), c.cibleConseillee.diviseur)));
-    else if (!c.vrr) contenu.push(el('p', {}, T.cibleSansMesure));
+    contenu.push(...lignesCadence(c, profil, r.diagnostic).map(([classe, texte]) => el('p', { class: classe }, texte)));
     return el('section', { class: 'carte', 'aria-labelledby': 'titre-cadence' }, el('h3', { id: 'titre-cadence' }, T.cadence), contenu);
 }
 

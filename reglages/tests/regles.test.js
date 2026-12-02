@@ -109,3 +109,13 @@ describe('cas imposés', () => {
         assert.ok(!ids(r).includes('generation-mfg-rtx50'));
     });
 });
+
+test('retour d\'utilisateur : limite à 82 jamais atteinte, temps du thread principal repris pour la cible au-dessus', () => {
+    const r = analyser({
+        profil: { simulateur: '2020', directx: 'dx12', gpu: 'RTX 3070', frequenceHz: 165, vrr: false },
+        mesures: { verrouFps: 82, fpsReels: 35.9, limite: 'main-thread', msPrincipal: 25.1, msGpu: 15.4 }
+    }, base);
+    assert.ok(!ids(r).includes('cadence-sous-multiple'));
+    assert.equal(r.cadence.cibleConseillee.fps, 33);
+    assert.equal(r.cadence.cibleSuperieure.msActuel, 25.1);
+});

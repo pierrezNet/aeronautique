@@ -190,3 +190,35 @@ describe('mesures recopiées de l\'affichage', () => {
         assert.equal(Math.round(d.tauxVram * 100), 46);
     });
 });
+
+// Retour d'utilisateur : 165 Hz sans VRR, limite à 82, 35,9 FPS réels, limité par le thread principal à 25,1 ms
+describe('cadence : expliquer la cible et la limite', () => {
+    test('limite jamais atteinte : sans effet, et pas signalée comme inexacte', () => {
+        const c = analyserCadence({ frequenceHz: 165, verrouFps: 82, fpsReels: 35.9 });
+        assert.equal(c.verrouJamaisAtteint, true);
+        assert.equal(c.verrouProblematique, false);
+        assert.equal(c.cibleConseillee.fps, 33);
+        // Limite atteinte (FPS collés) : pas « jamais atteinte »
+        assert.equal(analyserCadence({ frequenceHz: 165, verrouFps: 41, fpsReels: 41 }).verrouJamaisAtteint, false);
+    });
+
+    test('valeur juste au-dessus : temps par image demandé et écart, d\'après le thread limitant', () => {
+        const s = analyserCadence({ frequenceHz: 165, fpsReels: 35.9, msLimitant: 25.1 }).cibleSuperieure;
+        assert.equal(s.fps, 41.25);
+        assert.equal(s.budgetMs, 24.24);
+        assert.equal(s.msActuel, 25.1);
+        assert.equal(s.source, 'mesure');
+        assert.equal(s.ecartMs, 0.86);
+        assert.equal(s.proche, true);
+    });
+
+    test('sans temps mesuré : écart déduit des FPS réels ; loin de la cible : pas « à portée »', () => {
+        const s = analyserCadence({ frequenceHz: 165, fpsReels: 35.9 }).cibleSuperieure;
+        assert.equal(s.source, 'fps');
+        assert.equal(s.msActuel, 27.86);
+        assert.equal(s.proche, false);
+        // Déjà à la fréquence de l'écran, ou avec VRR : rien au-dessus à expliquer
+        assert.equal(analyserCadence({ frequenceHz: 60, fpsReels: 75 }).cibleSuperieure, null);
+        assert.equal(analyserCadence({ frequenceHz: 165, vrr: true, fpsReels: 35.9 }).cibleSuperieure, null);
+    });
+});

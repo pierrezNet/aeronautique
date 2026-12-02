@@ -20,6 +20,15 @@ import { reglesApplicables } from './regles.js';
  * @param {object[]} [saisie.changements] réglages modifiés par l'utilisateur : { id, sens: 'baisse'|'hausse' }
  * @param {object} base  { parametres, regles, materiel, symptomes, challenges } (contenu des fichiers de donnees/)
  */
+// Temps par image de ce qui limite, relevé sur l'affichage FPS (thread principal, de rendu ou carte graphique)
+function msLimitant(diagnostic, mesures) {
+    if (diagnostic.confiance !== 'mesure') return null;
+    if (diagnostic.fil === 'principal') return mesures.msPrincipal ?? null;
+    if (diagnostic.fil === 'rendu') return mesures.msRendu ?? null;
+    if (diagnostic.goulot === 'gpu') return mesures.msGpu ?? null;
+    return null;
+}
+
 export function analyser(saisie, base) {
     const profil = saisie.profil ?? {};
     const mesures = saisie.mesures ?? {};
@@ -40,7 +49,8 @@ export function analyser(saisie, base) {
             frequenceHz: profil.frequenceHz,
             vrr: profil.vrr === true,
             verrouFps: mesures.verrouFps ?? null,
-            fpsReels: mesures.fpsReels ?? null
+            fpsReels: mesures.fpsReels ?? null,
+            msLimitant: msLimitant(diagnostic, mesures)
         });
     // Des FPS bloqués par le verrou (ou par la reprojection forcée) ne disent rien de la capacité réelle
     const fpsReels = cadence.mesureBloqueeParVerrou || cadence.mesurePlafonnee ? null : (mesures.fpsReels ?? null);

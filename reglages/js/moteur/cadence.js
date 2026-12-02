@@ -9,6 +9,8 @@ export const FPS_MIN = 24;
 const TOLERANCE = 0.01;
 // Écart en FPS sous lequel une mesure est considérée comme bloquée par le verrou
 const MARGE_VERROU = 1;
+// Cible supérieure « à portée » : temps par image à gagner d'au plus 10 % de ce qu'elle demande
+const PROCHE = 0.1;
 
 const arrondi = v => Math.round(v * 100) / 100;
 
@@ -28,8 +30,10 @@ export function sousMultiples(frequenceHz, minimum = FPS_MIN) {
  * @param {boolean} p.vrr          fréquence variable active
  * @param {number|null} p.verrouFps  limite d'images réglée (panneau Nvidia ou simulateur), si elle existe
  * @param {number|null} p.fpsReels   FPS réellement tenus (sans génération d'images ni verrou), si mesurés
+ * @param {number|null} p.msLimitant temps par image de ce qui limite (thread principal, de rendu ou carte
+ *                                   graphique, d'après l'affichage FPS), s'il est connu
  */
-export function analyserCadence({ frequenceHz, vrr = false, verrouFps = null, fpsReels = null }) {
+export function analyserCadence({ frequenceHz, vrr = false, verrouFps = null, fpsReels = null, msLimitant = null }) {
     if (!(frequenceHz > 0)) return { valide: false };
     const cibles = sousMultiples(frequenceHz);
 
@@ -42,11 +46,32 @@ export function analyserCadence({ frequenceHz, vrr = false, verrouFps = null, fp
     // On ne sait pas ce qu'elle tient vraiment : il faut mesurer sans verrou.
     // Nettement en dessous (36 pour un verrou à 41), la mesure reflète bien la capacité.
     const mesureBloqueeParVerrou = verrouFps !== null && fpsReels > 0 && Math.abs(fpsReels - verrouFps) <= MARGE_VERROU;
+    // Verrou nettement au-dessus de ce que la machine tient (82 pour 36 FPS) : jamais atteint, il n'a aucun effet
+    const verrouJamaisAtteint = verrouFps !== null && fpsReels > 0 && verrouFps > fpsReels + MARGE_VERROU;
 
     // Cible conseillée sans VRR : le plus haut sous-multiple que l'on tient réellement
     let cibleConseillee = null;
     if (!vrr && fpsReels > 0 && !mesureBloqueeParVerrou) {
         cibleConseillee = cibles.find(c => c.fps <= fpsReels + TOLERANCE) ?? null;
+    }
+
+    // Sous-multiple juste au-dessus de ce qui est tenu, et ce qu'il demande : au plus 1000 ÷ FPS ms
+    // par image (41,25 FPS → 24,2 ms). Temps actuel : celui de ce qui limite s'il est mesuré, sinon
+    // déduit des FPS réels.
+    let cibleSuperieure = null;
+    if (!vrr && fpsReels > 0 && !mesureBloqueeParVerrou) {
+        const audessus = [...cibles].reverse().find(c => c.fps > fpsReels + TOLERANCE);
+        if (audessus) {
+            const msActuel = msLimitant > 0 ? msLimitant : 1000 / fpsReels;
+            cibleSuperieure = {
+                ...audessus,
+                budgetMs: arrondi(1000 / audessus.fps),
+                msActuel: arrondi(msActuel),
+                source: msLimitant > 0 ? 'mesure' : 'fps',
+                ecartMs: arrondi(msActuel - 1000 / audessus.fps),
+                proche: msActuel - 1000 / audessus.fps <= PROCHE * 1000 / audessus.fps
+            };
+        }
     }
 
     // Sous-multiples encadrant le verrou (ex. 41 → 41,25 juste au-dessus, 33 en dessous)
@@ -61,13 +86,16 @@ export function analyserCadence({ frequenceHz, vrr = false, verrouFps = null, fp
         valide: true,
         frequenceHz,
         vrr,
+        fpsReels,
         cibles,
         verrouFps,
         verrouExact,
-        // Un verrou inexact ne pose problème que sans VRR
-        verrouProblematique: !vrr && verrouExact === false,
+        // Un verrou inexact ne pose problème que sans VRR, et s'il est atteint
+        verrouProblematique: !vrr && verrouExact === false && !verrouJamaisAtteint,
+        verrouJamaisAtteint,
         voisins,
         mesureBloqueeParVerrou,
-        cibleConseillee
+        cibleConseillee,
+        cibleSuperieure
     };
 }

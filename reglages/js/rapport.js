@@ -5,6 +5,7 @@
 import { el, telecharger } from './dom.js';
 import { avecComparaisons } from './moteur/journal.js';
 import { valeursPourAffichage } from './moteur/usercfg.js';
+import { lignesCadence } from './cadenceTextes.js';
 import * as stockage from './stockage.js';
 import { T, langue, nombre, tr } from './textes.js';
 
@@ -37,14 +38,10 @@ function sectionCadence(r, profil) {
     if (!c.valide) return [];
     if (c.vr) return lignesCadenceVr(c);
     const lignes = [el('p', {}, T.sousMultiples(nombre(c.frequenceHz)), ' ', c.cibles.map(x => `${nombre(x.fps)} FPS`).join(' · '))];
-    if (c.verrouFps !== null) {
-        if (c.verrouExact) lignes.push(el('p', {}, T.verrouExact(nombre(c.verrouFps))));
-        else if (c.vrr) lignes.push(el('p', {}, T.verrouVrr(nombre(c.verrouFps))));
-        else lignes.push(el('p', {}, T.verrouInexact(nombre(c.verrouFps), c.voisins.map(v => `${nombre(v.fps)} FPS`).join(langue === 'en' ? ' and ' : ' et '))));
+    // Mêmes explications que la carte du diagnostic ; le conseil en gras
+    for (const [classe, texte] of lignesCadence(c, profil, r.diagnostic)) {
+        lignes.push(el('p', {}, classe === 'conseil' ? el('strong', {}, texte) : texte));
     }
-    if (profil.vrrInconnu) lignes.push(el('p', {}, T.vrrInconnu));
-    if (c.mesureBloqueeParVerrou) lignes.push(el('p', {}, T.mesureBloquee));
-    else if (c.cibleConseillee) lignes.push(el('p', {}, el('strong', {}, T.cibleConseillee(nombre(c.cibleConseillee.fps), c.cibleConseillee.diviseur))));
     return [el('h3', {}, T.cadence), ...lignes];
 }
 
