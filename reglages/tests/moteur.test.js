@@ -193,17 +193,40 @@ describe('mesures recopiées de l\'affichage', () => {
 
 // Retour d'utilisateur : 165 Hz sans VRR, limite à 82, 35,9 FPS réels, limité par le thread principal à 25,1 ms
 describe('cadence : expliquer la cible et la limite', () => {
-    test('limite jamais atteinte : sans effet, et pas signalée comme inexacte', () => {
-        const c = analyserCadence({ frequenceHz: 165, verrouFps: 82, fpsReels: 35.9 });
+    test('sans génération d\'images : limite jamais atteinte, sans effet, pas signalée comme inexacte', () => {
+        const c = analyserCadence({ frequenceHz: 165, verrouFps: 82, fpsReels: 35.9, multiplicateur: 1 });
         assert.equal(c.verrouJamaisAtteint, true);
         assert.equal(c.verrouProblematique, false);
         assert.equal(c.cibleConseillee.fps, 33);
-        // Limite atteinte (FPS collés) : pas « jamais atteinte »
-        assert.equal(analyserCadence({ frequenceHz: 165, verrouFps: 41, fpsReels: 41 }).verrouJamaisAtteint, false);
+        // Limite atteinte (FPS collés), ou à moins de 15 % : pas « jamais atteinte »
+        assert.equal(analyserCadence({ frequenceHz: 165, verrouFps: 41, fpsReels: 41, multiplicateur: 1 }).verrouJamaisAtteint, false);
+        assert.equal(analyserCadence({ frequenceHz: 165, verrouFps: 41, fpsReels: 36, multiplicateur: 1 }).verrouJamaisAtteint, false);
+    });
+
+    test('génération d\'images inconnue : on ne conclut pas, la limite inexacte reste signalée', () => {
+        const c = analyserCadence({ frequenceHz: 165, verrouFps: 82, fpsReels: 35.9 });
+        assert.equal(c.generationInconnue, true);
+        assert.equal(c.verrouJamaisAtteint, true);
+        assert.equal(c.verrouProblematique, true);
+    });
+
+    test('génération d\'images ×2 (retour d\'utilisateur) : limite et cible portent sur les images affichées', () => {
+        const c = analyserCadence({ frequenceHz: 165, verrouFps: 82, fpsReels: 35.9, msLimitant: 25.1, multiplicateur: 2 });
+        assert.equal(c.fpsAffiches, 71.8);
+        // 82 est à moins de 15 % de 71,8 : atteinte selon les moments, inexacte (82,5 juste au-dessus)
+        assert.equal(c.verrouJamaisAtteint, false);
+        assert.equal(c.verrouProblematique, true);
+        assert.equal(c.cibleConseillee.fps, 55);
+        // 82,5 affichées en ×2 : 41,25 calculées, soit 24,24 ms par image calculée
+        assert.equal(c.cibleSuperieure.fps, 82.5);
+        assert.equal(c.cibleSuperieure.budgetMs, 24.24);
+        assert.equal(c.cibleSuperieure.ecartMs, 0.86);
+        // FPS affichés collés à la limite : mesure bloquée
+        assert.equal(analyserCadence({ frequenceHz: 165, verrouFps: 82, fpsReels: 41, multiplicateur: 2 }).mesureBloqueeParVerrou, true);
     });
 
     test('valeur juste au-dessus : temps par image demandé et écart, d\'après le thread limitant', () => {
-        const s = analyserCadence({ frequenceHz: 165, fpsReels: 35.9, msLimitant: 25.1 }).cibleSuperieure;
+        const s = analyserCadence({ frequenceHz: 165, fpsReels: 35.9, msLimitant: 25.1, multiplicateur: 1 }).cibleSuperieure;
         assert.equal(s.fps, 41.25);
         assert.equal(s.budgetMs, 24.24);
         assert.equal(s.msActuel, 25.1);

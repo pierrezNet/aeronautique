@@ -50,7 +50,8 @@ export function analyser(saisie, base) {
             vrr: profil.vrr === true,
             verrouFps: mesures.verrouFps ?? null,
             fpsReels: mesures.fpsReels ?? null,
-            msLimitant: msLimitant(diagnostic, mesures)
+            msLimitant: msLimitant(diagnostic, mesures),
+            multiplicateur: mesures.multiplicateurGeneration ?? null
         });
     // Des FPS bloqués par le verrou (ou par la reprojection forcée) ne disent rien de la capacité réelle
     const fpsReels = cadence.mesureBloqueeParVerrou || cadence.mesurePlafonnee ? null : (mesures.fpsReels ?? null);

@@ -84,6 +84,7 @@ export function construireRapport(saisie, r, base) {
             item(libelleSimple(T.msGpu), mesures.msGpu && `${nombre(mesures.msGpu)} ms`),
             item(libelleSimple(T.gpuMem), mesures.vramUtiliseeGo && T.gpuMemLu(nombre(mesures.vramUtiliseeGo), mesures.vramTotaleGo && nombre(mesures.vramTotaleGo))),
             profil.affichage !== 'vr' && item(T.verrou, mesures.verrouFps && nombre(mesures.verrouFps)),
+            profil.affichage !== 'vr' && item(T.generationVol, mesures.multiplicateurGeneration && (mesures.multiplicateurGeneration > 1 ? `×${mesures.multiplicateurGeneration}` : T.non)),
             mesures.capture && el('li', {}, T.resumeCapture(mesures.capture))),
 
         el('h2', {}, T.etapes.constats),

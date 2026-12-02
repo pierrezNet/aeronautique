@@ -110,12 +110,18 @@ describe('cas imposés', () => {
     });
 });
 
-test('retour d\'utilisateur : limite à 82 jamais atteinte, temps du thread principal repris pour la cible au-dessus', () => {
-    const r = analyser({
-        profil: { simulateur: '2020', directx: 'dx12', gpu: 'RTX 3070', frequenceHz: 165, vrr: false },
-        mesures: { verrouFps: 82, fpsReels: 35.9, limite: 'main-thread', msPrincipal: 25.1, msGpu: 15.4 }
+test('retour d\'utilisateur : limite à 82, temps du thread principal repris, génération d\'images prise en compte', () => {
+    const cas = multiplicateurGeneration => analyser({
+        profil: { simulateur: '2020', directx: 'dx12', gpu: 'RTX 4070', frequenceHz: 165, vrr: false },
+        mesures: { verrouFps: 82, fpsReels: 35.9, limite: 'main-thread', msPrincipal: 25.1, msGpu: 15.4, multiplicateurGeneration }
     }, base);
-    assert.ok(!ids(r).includes('cadence-sous-multiple'));
-    assert.equal(r.cadence.cibleConseillee.fps, 33);
-    assert.equal(r.cadence.cibleSuperieure.msActuel, 25.1);
+    // Sans génération d'images : limite sans effet, pas d'alerte « sous-multiple »
+    const sans = cas(1);
+    assert.ok(!ids(sans).includes('cadence-sous-multiple'));
+    assert.equal(sans.cadence.cibleConseillee.fps, 33);
+    assert.equal(sans.cadence.cibleSuperieure.msActuel, 25.1);
+    // Avec génération d'images ×2 : la limite est atteinte, 82 n'est pas un sous-multiple de 165
+    assert.ok(ids(cas(2)).includes('cadence-sous-multiple'));
+    // On ne sait pas : on prévient plutôt que d'affirmer
+    assert.ok(ids(cas(null)).includes('cadence-sous-multiple'));
 });

@@ -292,6 +292,10 @@ function construireFormulaire(base) {
     // La limite d'images de l'écran n'a pas de sens dans un casque (la reprojection fixe la cadence)
     const verrou = champ('verrouFps', T.verrou, { type: 'number', min: 1, step: 'any', aide: T.verrouAide });
     verrou.id = 'bloc-verrou';
+    // Génération d'images en vol : la limite et l'écran comptent les images affichées
+    const generationVol = choix('generationVol', T.generationVol,
+        [['1', T.non], ['2', '×2'], ['3', '×3'], ['4', '×4'], ['', T.nsp]], T.generationVolAide);
+    generationVol.id = 'bloc-generation-vol';
     const memoireVideo = champ('gpuMem', [numero(7), ' ', T.gpuMem], { aide: T.gpuMemAide });
     memoireVideo.append(el('p', { class: 'aide conseil', id: 'gpu-mem-lu', 'aria-live': 'polite' }));
     const mesures = el('fieldset', { class: 'etape' },
@@ -310,6 +314,7 @@ function construireFormulaire(base) {
             memoireVideo,
             verrou
         ),
+        generationVol,
         blocCapture()
     );
 
@@ -437,6 +442,8 @@ function versSaisie(v, base) {
             synchroAffichee: v.synchroAffichee || null,
             fpsReels: nb(v.fpsReels),
             verrouFps: nb(v.verrouFps),
+            // 1 : sans génération d'images ; 2 à 4 : multiplicateur ; null : ne sait pas
+            multiplicateurGeneration: nb(v.generationVol),
             capture: lireJsonMemorise(v.capture)
         },
         usercfg: lireJsonMemorise(v.usercfg),
@@ -751,7 +758,7 @@ async function demarrer() {
         // Casque : ses champs remplacent la fréquence de l'écran, le VRR et la limite d'images
         const vr = v.affichage === 'vr';
         for (const id of ['bloc-vr', 'aide-vr']) document.getElementById(id).hidden = !vr;
-        for (const id of ['bloc-frequence', 'bloc-vrr', 'bloc-verrou']) document.getElementById(id).hidden = vr;
+        for (const id of ['bloc-frequence', 'bloc-vrr', 'bloc-verrou', 'bloc-generation-vol']) document.getElementById(id).hidden = vr;
         document.getElementById('wmr-avertissement').hidden = !vr || v.runtime !== 'wmr';
         // Ce que l'atelier a compris de la ligne « GPU Mem »
         const memoire = lireMemoireVideo(v.gpuMem);
